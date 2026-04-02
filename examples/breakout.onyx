@@ -1,0 +1,55 @@
+# Breakout Strategy — ATR volatility + VWAP breakout
+#
+# Enters when price breaks above VWAP with expanding ATR (volatility).
+# Uses ADX to confirm trend strength before entry.
+
+strategy "SOL_Breakout" {
+    coin: "SOL"
+    timeframe: 4h
+
+    params {
+        atr_period = 14
+        atr_multiplier = 1.5
+        adx_period = 14
+        adx_threshold = 25
+        volume_factor = 1.2
+    }
+
+    indicators {
+        atr  = ATR(period: atr_period)
+        vwap = VWAP()
+        adx  = ADX(period: adx_period)
+        ema  = EMA(period: 20)
+    }
+
+    entry long when {
+        close > vwap
+        and close > ema
+        and adx > adx_threshold
+        and atr > atr * atr_multiplier
+    }
+
+    entry short when {
+        close < vwap
+        and close < ema
+        and adx > adx_threshold
+    }
+
+    exit long when {
+        close < vwap
+        or adx < 20
+    }
+
+    exit short when {
+        close > vwap
+        or adx < 20
+    }
+
+    risk {
+        stop_loss: atr * 2.0
+        take_profit: atr * 5.0
+        max_position: 8
+        max_drawdown: 12
+        trailing_stop: atr * 1.0
+    }
+}

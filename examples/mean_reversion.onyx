@@ -1,0 +1,55 @@
+# Mean Reversion Strategy — Bollinger Bands + RSI extremes
+#
+# Buys when price drops below lower Bollinger Band with RSI oversold.
+# Sells when price rises above upper Bollinger Band with RSI overbought.
+
+strategy "ETH_MeanReversion" {
+    coin: "ETH"
+    timeframe: 15m
+
+    params {
+        bb_period = 20
+        bb_std = 2.0
+        rsi_period = 14
+        rsi_oversold = 25
+        rsi_overbought = 75
+        sma_period = 50
+        risk_pct = 1.5
+    }
+
+    indicators {
+        bb   = BollingerBands(period: bb_period, std_dev: bb_std)
+        rsi  = RSI(period: rsi_period)
+        sma  = SMA(period: sma_period)
+        atr  = ATR(period: 14)
+    }
+
+    entry long when {
+        close < bb.lower
+        and rsi < rsi_oversold
+        and close > sma
+    }
+
+    entry short when {
+        close > bb.upper
+        and rsi > rsi_overbought
+        and close < sma
+    }
+
+    exit long when {
+        close > bb.middle
+        or rsi > 60
+    }
+
+    exit short when {
+        close < bb.middle
+        or rsi < 40
+    }
+
+    risk {
+        stop_loss: atr * 1.5
+        take_profit: atr * 3.0
+        max_position: 5
+        max_drawdown: 10
+    }
+}

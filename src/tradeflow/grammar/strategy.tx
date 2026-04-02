@@ -1,0 +1,190 @@
+// =============================================================================
+// Onyx Strategy DSL — textX Grammar
+// =============================================================================
+//
+// Loaded with autokwd=True so string-literal keywords ('and', 'or', etc.)
+// automatically get word-boundary matching and won't collide with ID.
+//
+// Precedence (lowest → highest):
+//   or → and → crosses_above/crosses_below → comparisons → +/- → */ → unary → dot → atom
+// =============================================================================
+
+StrategyFile:
+    strategies+=Strategy
+;
+
+Strategy:
+    'strategy' name=STRING '{'
+        coin=CoinDecl
+        timeframe=TimeframeDecl
+        (params=ParamsBlock)?
+        (indicators=IndicatorsBlock)?
+        rules+=Rule
+        (risk=RiskBlock)?
+    '}'
+;
+
+CoinDecl:
+    'coin' ':' value=STRING
+;
+
+TimeframeDecl:
+    'timeframe' ':' value=Timeframe
+;
+
+Timeframe:
+    /[1-9][0-9]*(m|h|d|w)/
+;
+
+ParamsBlock:
+    'params' '{'
+        params+=ParamDef
+    '}'
+;
+
+ParamDef:
+    name=ID '=' value=ParamValue
+;
+
+ParamValue:
+    PercentLiteral | NumberLiteral
+;
+
+PercentLiteral:
+    value=NUMBER '%'
+;
+
+NumberLiteral:
+    value=NUMBER
+;
+
+IndicatorsBlock:
+    'indicators' '{'
+        indicators+=IndicatorDef
+    '}'
+;
+
+IndicatorDef:
+    name=ID '=' call=IndicatorCall
+;
+
+IndicatorCall:
+    indicator=ID '(' args*=IndicatorArg[','] ')'
+;
+
+IndicatorArg:
+    name=ID ':' value=ArgValue
+;
+
+ArgValue:
+    PercentLiteral | NumberLiteral | ParamRef
+;
+
+ParamRef:
+    ref=ID
+;
+
+Rule:
+    EntryRule | ExitRule
+;
+
+EntryRule:
+    'entry' direction=Direction 'when' '{'
+        condition=OrExpr
+    '}'
+;
+
+ExitRule:
+    'exit' direction=Direction 'when' '{'
+        condition=OrExpr
+    '}'
+;
+
+Direction:
+    'long' | 'short'
+;
+
+// --- Condition Expressions (Precedence Climbing) ---------------------------
+
+OrExpr:
+    operands+=AndExpr['or']
+;
+
+AndExpr:
+    operands+=CrossExpr['and']
+;
+
+CrossExpr:
+    left=CompExpr (op=CrossOp right=CompExpr)?
+;
+
+CrossOp:
+    'crosses_above' | 'crosses_below'
+;
+
+CompExpr:
+    left=AddExpr (op=CompOp right=AddExpr)?
+;
+
+CompOp:
+    '<=' | '>=' | '!=' | '==' | '<' | '>'
+;
+
+AddExpr:
+    left=MulExpr (op_rights+=AddOpRight)*
+;
+
+AddOpRight:
+    op=AddOp right=MulExpr
+;
+
+AddOp:
+    '+' | '-'
+;
+
+MulExpr:
+    left=UnaryExpr (op_rights+=MulOpRight)*
+;
+
+MulOpRight:
+    op=MulOp right=UnaryExpr
+;
+
+MulOp:
+    '*' | '/'
+;
+
+UnaryExpr:
+    op='-' operand=UnaryExpr | atom=Atom
+;
+
+Atom:
+    '(' expr=OrExpr ')'
+    | percent=PercentLiteral
+    | number=NUMBER
+    | dotted=DottedName
+;
+
+// noskipws ensures dots must be adjacent (bb.lower not bb . lower)
+// Leading /\s*/ consumes whitespace before the first identifier.
+DottedName[noskipws]:
+    /\s*/ parts+=ID['.']
+;
+
+// --- Risk Block ------------------------------------------------------------
+
+RiskBlock:
+    'risk' '{'
+        rules+=RiskRule
+    '}'
+;
+
+RiskRule:
+    name=ID ':' value=AddExpr
+;
+
+// --- Comments --------------------------------------------------------------
+
+Comment:
+    /#.*$/
+;

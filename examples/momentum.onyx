@@ -1,0 +1,61 @@
+# Momentum Strategy — EMA crossover with RSI and MACD confirmation
+#
+# Enters long when fast EMA crosses above slow EMA with RSI not overbought
+# and MACD histogram positive. Exits on reversal signals.
+
+strategy "BTC_Momentum" {
+    coin: "BTC"
+    timeframe: 1h
+
+    params {
+        fast_period = 21
+        slow_period = 50
+        rsi_period = 14
+        rsi_overbought = 70
+        rsi_oversold = 30
+        macd_fast = 12
+        macd_slow = 26
+        macd_signal = 9
+        risk_pct = 2.0
+    }
+
+    indicators {
+        fast_ema = EMA(period: fast_period)
+        slow_ema = EMA(period: slow_period)
+        rsi      = RSI(period: rsi_period)
+        macd     = MACD(fast: macd_fast, slow: macd_slow, signal: macd_signal)
+        atr      = ATR(period: 14)
+    }
+
+    entry long when {
+        fast_ema crosses_above slow_ema
+        and rsi < rsi_overbought
+        and macd.histogram > 0
+    }
+
+    entry short when {
+        fast_ema crosses_below slow_ema
+        and rsi > rsi_oversold
+        and macd.histogram < 0
+    }
+
+    exit long when {
+        rsi > 80
+        or fast_ema crosses_below slow_ema
+        or macd.histogram < 0
+    }
+
+    exit short when {
+        rsi < 20
+        or fast_ema crosses_above slow_ema
+        or macd.histogram > 0
+    }
+
+    risk {
+        stop_loss: atr * 2.0
+        take_profit: atr * 4.0
+        max_position: 10
+        max_drawdown: 15
+        trailing_stop: atr * 1.5
+    }
+}
